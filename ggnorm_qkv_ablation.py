@@ -19,6 +19,7 @@ from pruning_utils import (
 
 
 def run_variant(task_key, variant, eval_steps, args, device):
+    set_seed(args.seed)
     cfg, tokenizer, model, ds = load_model_and_data(
         "bert", task_key, output_attentions=False
     )
@@ -67,11 +68,11 @@ def main():
         description="Single-matrix Q/K/V gradient-norm ablation (G_Q, G_K, G_V) vs. aggregation variants on BERT"
     )
     parser.add_argument("--tasks", type=str, default="sst2,mnli")
-    parser.add_argument("--variants", type=str, default="q,k,v,product")
+    parser.add_argument("--variants", type=str, default="product,sum,max,q,k,v")
     parser.add_argument("--seed", type=int, default=999)
     parser.add_argument("--batch_size", type=int, default=128)
     parser.add_argument("--num_samples", type=int, default=1000)
-    parser.add_argument("--eval_every", type=int, default=12)
+    parser.add_argument("--eval_every", type=int, default=1)
     parser.add_argument("--output_dir", type=str, default="experiments_results/ablation")
     args = parser.parse_args()
 
@@ -105,7 +106,7 @@ def main():
             args.output_dir, f"BERT_{task_key}_qkv_ablation_seed_{args.seed}.csv"
         )
         df.to_csv(out_path, index=False)
-        print(f"\nSaved: {out_path}\n{df.to_string(index=False)}\n")
+        print(f"\nSaved: {out_path}")
 
         key_milestones = [0, 36, 72, 108, 120]
         df_key = df[df["Heads Pruned"].isin(key_milestones)]
@@ -113,7 +114,7 @@ def main():
             args.output_dir, f"BERT_{task_key}_qkv_ablation_milestones_seed_{args.seed}.csv"
         )
         df_key.to_csv(key_path, index=False)
-        print(f"Saved milestones: {key_path}")
+        print(f"Saved milestones: {key_path}\n{df_key.to_string(index=False)}\n")
 
 
 if __name__ == "__main__":

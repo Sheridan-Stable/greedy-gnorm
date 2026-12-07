@@ -89,10 +89,10 @@ python ggnorm-variants.py
 
 -> **Output:** `experiments_results/glue/`
 
-Compares individual Q/K/V gradient-norm projections (`G_Q`, `G_K`, `G_V`) against Product aggregation on BERT (SST-2 and MNLI):
+Compares aggregation variants (`Product`, `Sum`, `Max`) and individual Q/K/V gradient-norm projections (`G_Q`, `G_K`, `G_V`) on BERT (SST-2 and MNLI):
 
 ```bash
-python ggnorm_qkv_ablation.py --tasks sst2,mnli --variants q,k,v,product --seed 999
+python ggnorm_qkv_ablation.py --tasks sst2,mnli --variants product,sum,max,q,k,v --seed 999
 ```
 
 -> **Output:** `experiments_results/ablation/`
@@ -117,7 +117,7 @@ Precomputed CSVs in `experiments_results/` allow reproducing all plots and LaTeX
 
 ```bash
 python plot_all_static_dynamic_glue.py   # Dynamic vs. Static pruning trajectories
-python plot_ggnorm_variants.py           # Score aggregation variants comparison
+python plot_ggnorm_variants.py           # Aggregation variants & Q/K/V ablation
 python generate_sst2_final_solutions.py  # SST-2 head retention masks
 ```
 

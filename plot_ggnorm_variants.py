@@ -1,5 +1,5 @@
 """
-Plot Greedy-Gnorm score aggregation variants (Product, Sum, Max) on BERT for SST-2 and MNLI.
+Plot Greedy-Gnorm score aggregation variants and Q/K/V single-matrix ablation on BERT (SST-2 and MNLI).
 """
 
 import os
@@ -21,11 +21,15 @@ plt.rcParams['savefig.bbox'] = 'tight'
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 GLUE_DIR = os.path.join(BASE_DIR, "experiments_results", "glue")
+ABLATION_DIR = os.path.join(BASE_DIR, "experiments_results", "ablation")
 
 VARIANTS_META = {
-    "Accuracy_Product": {"label": "Greedy-Gnorm (Product)", "style": "-", "color": "#1f77b4"},
-    "Accuracy_Sum": {"label": "Greedy-Gnorm (Sum)", "style": "-", "color": "#ff7f0e"},
-    "Accuracy_Max": {"label": "Greedy-Gnorm (Max)", "style": "-", "color": "#2ca02c"}
+    "Accuracy_Product": {"label": "Product", "style": "-", "color": "#1f77b4", "lw": 2.1, "zorder": 3},
+    "Accuracy_Sum": {"label": "Sum", "style": "-", "color": "#ff7f0e", "lw": 2.0, "zorder": 3},
+    "Accuracy_Max": {"label": "Max", "style": "-", "color": "#2ca02c", "lw": 2.3, "zorder": 3},
+    "Accuracy_Q": {"label": "Query only", "style": "--", "color": "#d62728", "lw": 1.8, "zorder": 4},
+    "Accuracy_K": {"label": "Key only", "style": "--", "color": "#9467bd", "lw": 1.8, "zorder": 4},
+    "Accuracy_V": {"label": "Value only", "style": ":", "color": "#111111", "lw": 2.0, "zorder": 5},
 }
 
 TASK_DISPLAY_NAMES = {"sst2": "SST-2", "mnli": "MNLI"}
@@ -33,8 +37,11 @@ TASK_YMIN = {"sst2": 0.42, "mnli": 0.26}
 
 
 def load_variant_runs(task_name: str):
-    csv_pattern = os.path.join(GLUE_DIR, f"BERT_{task_name.lower()}_ggnorm_variants_seed_*.csv")
+    csv_pattern = os.path.join(ABLATION_DIR, f"BERT_{task_name.lower()}_qkv_ablation_seed_*.csv")
     csv_files = sorted(glob.glob(csv_pattern))
+    if not csv_files:
+        csv_pattern = os.path.join(GLUE_DIR, f"BERT_{task_name.lower()}_ggnorm_variants_seed_*.csv")
+        csv_files = sorted(glob.glob(csv_pattern))
     if not csv_files:
         return None
 
@@ -86,7 +93,7 @@ def plot_combined_overview(output_dir: str, dpi: int = 300):
                     mean_acc = stats_df[mean_key]
                     std_acc = stats_df[std_key]
 
-                    ax.plot(x, mean_acc, label=meta["label"], linestyle=meta["style"], color=meta["color"], linewidth=2.0)
+                    ax.plot(x, mean_acc, label=meta["label"], linestyle=meta["style"], color=meta["color"], linewidth=meta["lw"], zorder=meta["zorder"])
                     if (std_acc > 0).any():
                         ax.fill_between(x, mean_acc - std_acc, mean_acc + std_acc, color=meta["color"], alpha=0.20, edgecolor='none')
 
@@ -101,9 +108,9 @@ def plot_combined_overview(output_dir: str, dpi: int = 300):
             ax.set_ylim([ymin, 1.01])
 
     if legend_handles and legend_labels:
-        fig.legend(legend_handles, legend_labels, loc="lower center", ncol=len(legend_labels), fontsize=11, frameon=True, facecolor="white", edgecolor="none", bbox_to_anchor=(0.5, -0.03))
+        fig.legend(legend_handles, legend_labels, loc="lower center", ncol=len(legend_labels), fontsize=11, frameon=True, facecolor="white", edgecolor="none", bbox_to_anchor=(0.5, -0.02))
 
-    plt.tight_layout(rect=[0, 0.05, 1, 0.96])
+    plt.tight_layout(rect=[0, 0.05, 1, 0.95])
     os.makedirs(output_dir, exist_ok=True)
     save_png = os.path.join(output_dir, "bert_ggnorm_variants_overview.png")
     save_pdf = os.path.join(output_dir, "bert_ggnorm_variants_overview.pdf")
