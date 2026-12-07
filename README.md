@@ -70,9 +70,16 @@ python roberta-glue-finetune-all.py
 python xlmroberta-glue-finetune-all.py
 ```
 
+Dense (0%-pruned) fine-tuning controls and Dynamic Taylor post-pruning fine-tuning baselines:
+
+```bash
+python finetune_baselines.py --mode dense_control --model xlmroberta --task mnli --seed 999
+python finetune_baselines.py --mode taylor_ft --model bert --task sst2 --seed 999
+```
+
 -> **Output:** `experiments_results/finetune/`
 
-### 5. Gnorm Aggregation Variants
+### 5. Gnorm Aggregation Variants & Q/K/V Ablation
 
 Compares Product, Sum, and Max aggregation of Q/K/V gradient norms on BERT:
 
@@ -81,6 +88,24 @@ python ggnorm-variants.py
 ```
 
 -> **Output:** `experiments_results/glue/`
+
+Compares individual Q/K/V gradient-norm projections (`G_Q`, `G_K`, `G_V`) against Product aggregation on BERT (SST-2 and MNLI):
+
+```bash
+python ggnorm_qkv_ablation.py --tasks sst2,mnli --variants q,k,v,product --seed 999
+```
+
+-> **Output:** `experiments_results/ablation/`
+
+### 6. Timing & Peak GPU Memory Benchmark
+
+Benchmarks single-pass Greedy-Gnorm wall-clock runtime and step-0 peak GPU memory (VRAM) against Taylor Importance and Self-Attention Attribution on XLM-RoBERTa (MNLI):
+
+```bash
+python benchmark_timing_memory.py --seed 555
+```
+
+-> **Output:** `experiments_results/timing/`
 
 ---
 
