@@ -107,6 +107,16 @@ python benchmark_timing_memory.py --seed 555
 
 -> **Output:** `experiments_results/timing/`
 
+### 7. Leave-One-Out Head Removal Correlation
+
+Evaluates rank correlation between head importance scores and empirical leave-one-out head removal perturbations (cross-entropy loss change and logit shift) across BERT, RoBERTa, and XLM-RoBERTa:
+
+```bash
+python eval_removal_correlation.py --seed 999
+```
+
+-> **Output:** `experiments_results/ablation/removal_correlation/`
+
 ---
 
 ## Generating Figures & Tables
