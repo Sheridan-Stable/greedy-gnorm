@@ -149,24 +149,23 @@ def get_gnorm_scores_bert(ds, model, tokenizer, pruned_heads, batch_size=128, de
     num_samples = min(num_samples, len(all_key1))
     all_key1 = sample_datapoints(all_key1, num_samples, seed=seed)
 
-    for layer in range(12):
-        attention_layer = model.bert.encoder.layer[layer].attention.self
-        heads_Q_weight = attention_layer.query.weight
-        heads_K_weight = attention_layer.key.weight
-        heads_V_weight = attention_layer.value.weight
+    for i in range(0, num_samples, batch_size):
+        b_key1 = all_key1[i:i + batch_size]
+        inputs = tokenizer(b_key1, return_tensors="pt", padding=True, truncation=True)
+        inputs = {k: v.to(device) for k, v in inputs.items()}
 
-        for i in range(0, num_samples, batch_size):
-            b_key1 = all_key1[i:i + batch_size]
-            inputs = tokenizer(b_key1, return_tensors="pt", padding=True, truncation=True)
-            inputs = {k: v.to(device) for k, v in inputs.items()}
+        outputs = model(**inputs)
+        loss = torch.norm(outputs.logits)
+        model.zero_grad()
+        loss.backward()
 
-            outputs = model(**inputs)
-            loss = torch.norm(outputs.logits)
-            model.zero_grad()
-            loss.backward()
+        for layer in range(12):
+            attention_layer = model.bert.encoder.layer[layer].attention.self
+            heads_Q_weight = attention_layer.query.weight
+            heads_K_weight = attention_layer.key.weight
+            heads_V_weight = attention_layer.value.weight
 
-            if heads_Q_weight.grad is None or heads_Q_weight.size(1) == 0:
-                model.zero_grad()
+            if heads_Q_weight.grad is None or heads_Q_weight.size(0) == 0 or heads_Q_weight.size(1) == 0:
                 continue
 
             GQ = expand_weights_to_768x768(heads_Q_weight.grad, pruned_heads[layer])
@@ -177,11 +176,11 @@ def get_gnorm_scores_bert(ds, model, tokenizer, pruned_heads, batch_size=128, de
             tensor_K = GK.view(12, 64, 768)
             tensor_V = GV.view(12, 64, 768)
 
-            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2))
-            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2))
-            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2))
+            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2)).detach()
+            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2)).detach()
+            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2)).detach()
 
-        model.zero_grad()
+    model.zero_grad()
 
     norms_Q = norms_Q.cpu() / num_samples
     norms_K = norms_K.cpu() / num_samples
@@ -266,24 +265,23 @@ def get_gnorm_scores_roberta(ds, model, tokenizer, pruned_heads, batch_size=128,
     num_samples = min(num_samples, len(all_key1))
     all_key1 = sample_datapoints(all_key1, num_samples, seed=seed)
 
-    for layer in range(12):
-        attention_layer = model.roberta.encoder.layer[layer].attention.self
-        heads_Q_weight = attention_layer.query.weight
-        heads_K_weight = attention_layer.key.weight
-        heads_V_weight = attention_layer.value.weight
+    for i in range(0, num_samples, batch_size):
+        b_key1 = all_key1[i:i + batch_size]
+        inputs = tokenizer(b_key1, return_tensors="pt", padding=True, truncation=True)
+        inputs = {k: v.to(device) for k, v in inputs.items()}
 
-        for i in range(0, num_samples, batch_size):
-            b_key1 = all_key1[i:i + batch_size]
-            inputs = tokenizer(b_key1, return_tensors="pt", padding=True, truncation=True)
-            inputs = {k: v.to(device) for k, v in inputs.items()}
+        outputs = model(**inputs)
+        loss = torch.norm(outputs.logits)
+        model.zero_grad()
+        loss.backward()
 
-            outputs = model(**inputs)
-            loss = torch.norm(outputs.logits)
-            model.zero_grad()
-            loss.backward()
+        for layer in range(12):
+            attention_layer = model.roberta.encoder.layer[layer].attention.self
+            heads_Q_weight = attention_layer.query.weight
+            heads_K_weight = attention_layer.key.weight
+            heads_V_weight = attention_layer.value.weight
 
-            if heads_Q_weight.grad is None or heads_Q_weight.size(1) == 0:
-                model.zero_grad()
+            if heads_Q_weight.grad is None or heads_Q_weight.size(0) == 0 or heads_Q_weight.size(1) == 0:
                 continue
 
             GQ = expand_weights_to_768x768(heads_Q_weight.grad, pruned_heads[layer])
@@ -294,11 +292,11 @@ def get_gnorm_scores_roberta(ds, model, tokenizer, pruned_heads, batch_size=128,
             tensor_K = GK.view(12, 64, 768)
             tensor_V = GV.view(12, 64, 768)
 
-            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2))
-            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2))
-            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2))
+            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2)).detach()
+            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2)).detach()
+            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2)).detach()
 
-        model.zero_grad()
+    model.zero_grad()
 
     norms_Q = norms_Q.cpu() / num_samples
     norms_K = norms_K.cpu() / num_samples
@@ -326,24 +324,23 @@ def get_gnorm_scores_xlmroberta(ds, model, tokenizer, pruned_heads, batch_size=1
     num_samples = min(num_samples, len(all_key1))
     all_key1 = sample_datapoints(all_key1, num_samples, seed=seed)
 
-    for layer in range(12):
-        attention_layer = model.roberta.encoder.layer[layer].attention.self
-        heads_Q_weight = attention_layer.query.weight
-        heads_K_weight = attention_layer.key.weight
-        heads_V_weight = attention_layer.value.weight
+    for i in range(0, num_samples, batch_size):
+        b_key1 = all_key1[i:i + batch_size]
+        inputs = tokenizer(b_key1, return_tensors="pt", padding=True, truncation=True)
+        inputs = {k: v.to(device) for k, v in inputs.items()}
 
-        for i in range(0, num_samples, batch_size):
-            b_key1 = all_key1[i:i + batch_size]
-            inputs = tokenizer(b_key1, return_tensors="pt", padding=True, truncation=True)
-            inputs = {k: v.to(device) for k, v in inputs.items()}
+        outputs = model(**inputs)
+        loss = torch.norm(outputs.logits)
+        model.zero_grad()
+        loss.backward()
 
-            outputs = model(**inputs)
-            loss = torch.norm(outputs.logits)
-            model.zero_grad()
-            loss.backward()
+        for layer in range(12):
+            attention_layer = model.roberta.encoder.layer[layer].attention.self
+            heads_Q_weight = attention_layer.query.weight
+            heads_K_weight = attention_layer.key.weight
+            heads_V_weight = attention_layer.value.weight
 
-            if heads_Q_weight.grad is None or heads_Q_weight.size(1) == 0:
-                model.zero_grad()
+            if heads_Q_weight.grad is None or heads_Q_weight.size(0) == 0 or heads_Q_weight.size(1) == 0:
                 continue
 
             GQ = expand_weights_to_768x768(heads_Q_weight.grad, pruned_heads[layer])
@@ -354,11 +351,11 @@ def get_gnorm_scores_xlmroberta(ds, model, tokenizer, pruned_heads, batch_size=1
             tensor_K = GK.view(12, 64, 768)
             tensor_V = GV.view(12, 64, 768)
 
-            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2))
-            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2))
-            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2))
+            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2)).detach()
+            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2)).detach()
+            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2)).detach()
 
-        model.zero_grad()
+    model.zero_grad()
 
     norms_Q = norms_Q.cpu() / num_samples
     norms_K = norms_K.cpu() / num_samples
@@ -490,7 +487,7 @@ def extract_or_load_dynamic_masks(prune_ratio=0.75, albert_prune_ratio=0.25, num
     else:
         print(f"\n[1/4] Running dynamic Greedy-Gnorm pruning on BERT (target: {target_144}/144)...")
         tokenizer_bert = AutoTokenizer.from_pretrained("textattack/bert-base-uncased-SST-2")
-        model_bert = AutoModelForSequenceClassification.from_pretrained("textattack/bert-base-uncased-SST-2", output_attentions=True)
+        model_bert = AutoModelForSequenceClassification.from_pretrained("textattack/bert-base-uncased-SST-2", output_attentions=False)
         masks["BERT"] = run_dynamic_pruning_bert(ds, model_bert, tokenizer_bert, target_pruned=target_144, batch_size=128, device=device, num_samples=num_samples, seed=seed)
         del model_bert, tokenizer_bert
         clear_memory()
@@ -502,7 +499,7 @@ def extract_or_load_dynamic_masks(prune_ratio=0.75, albert_prune_ratio=0.25, num
     else:
         print(f"\n[2/4] Running dynamic Greedy-Gnorm pruning on ALBERT (target: {target_albert}/12)...")
         tokenizer_albert = AutoTokenizer.from_pretrained("textattack/albert-base-v2-SST-2")
-        model_albert = AutoModelForSequenceClassification.from_pretrained("textattack/albert-base-v2-SST-2", output_attentions=True)
+        model_albert = AutoModelForSequenceClassification.from_pretrained("textattack/albert-base-v2-SST-2", output_attentions=False)
         masks["ALBERT"] = run_dynamic_pruning_albert(ds, model_albert, tokenizer_albert, target_pruned=target_albert, batch_size=64, device=device, num_samples=num_samples, seed=seed)
         del model_albert, tokenizer_albert
         clear_memory()
@@ -514,7 +511,7 @@ def extract_or_load_dynamic_masks(prune_ratio=0.75, albert_prune_ratio=0.25, num
     else:
         print(f"\n[3/4] Running dynamic Greedy-Gnorm pruning on RoBERTa (target: {target_144}/144)...")
         tokenizer_roberta = AutoTokenizer.from_pretrained("textattack/roberta-base-SST-2")
-        model_roberta = AutoModelForSequenceClassification.from_pretrained("textattack/roberta-base-SST-2", output_attentions=True)
+        model_roberta = AutoModelForSequenceClassification.from_pretrained("textattack/roberta-base-SST-2", output_attentions=False)
         masks["RoBERTa"] = run_dynamic_pruning_roberta(ds, model_roberta, tokenizer_roberta, target_pruned=target_144, batch_size=128, device=device, num_samples=num_samples, seed=seed)
         del model_roberta, tokenizer_roberta
         clear_memory()
@@ -526,7 +523,7 @@ def extract_or_load_dynamic_masks(prune_ratio=0.75, albert_prune_ratio=0.25, num
     else:
         print(f"\n[4/4] Running dynamic Greedy-Gnorm pruning on XLM-RoBERTa (target: {target_144}/144)...")
         tokenizer_xlm = AutoTokenizer.from_pretrained("Ibrahim-Alam/finetuning-xlm-roberta-base-on-sst2")
-        model_xlm = AutoModelForSequenceClassification.from_pretrained("Ibrahim-Alam/finetuning-xlm-roberta-base-on-sst2", output_attentions=True)
+        model_xlm = AutoModelForSequenceClassification.from_pretrained("Ibrahim-Alam/finetuning-xlm-roberta-base-on-sst2", output_attentions=False)
         masks["XLM-RoBERTa"] = run_dynamic_pruning_xlmroberta(ds, model_xlm, tokenizer_xlm, target_pruned=target_144, batch_size=128, device=device, num_samples=num_samples, seed=seed)
         del model_xlm, tokenizer_xlm
         clear_memory()
