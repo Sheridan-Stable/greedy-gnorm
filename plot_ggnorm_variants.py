@@ -36,12 +36,19 @@ TASK_DISPLAY_NAMES = {"sst2": "SST-2", "mnli": "MNLI"}
 TASK_YMIN = {"sst2": 0.42, "mnli": 0.26}
 
 
-def load_variant_runs(task_name: str):
-    csv_pattern = os.path.join(ABLATION_DIR, f"BERT_{task_name.lower()}_qkv_ablation_seed_*.csv")
-    csv_files = sorted(glob.glob(csv_pattern))
-    if not csv_files:
-        csv_pattern = os.path.join(GLUE_DIR, f"BERT_{task_name.lower()}_ggnorm_variants_seed_*.csv")
+def load_variant_runs(task_name: str, seeds=None):
+    if seeds:
+        csv_files = [
+            os.path.join(ABLATION_DIR, f"BERT_{task_name.lower()}_qkv_ablation_seed_{s}.csv")
+            for s in seeds
+        ]
+        csv_files = [p for p in csv_files if os.path.isfile(p)]
+    else:
+        csv_pattern = os.path.join(ABLATION_DIR, f"BERT_{task_name.lower()}_qkv_ablation_seed_*.csv")
         csv_files = sorted(glob.glob(csv_pattern))
+        if not csv_files:
+            csv_pattern = os.path.join(GLUE_DIR, f"BERT_{task_name.lower()}_ggnorm_variants_seed_*.csv")
+            csv_files = sorted(glob.glob(csv_pattern))
     if not csv_files:
         return None
 
@@ -68,7 +75,7 @@ def load_variant_runs(task_name: str):
     return pd.DataFrame(stats)
 
 
-def plot_combined_overview(output_dir: str, dpi: int = 300):
+def plot_combined_overview(output_dir: str, dpi: int = 300, seeds=None):
     tasks = ["sst2", "mnli"]
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.0))
     fig.suptitle("BERT Head Pruning: Greedy-Gnorm Variants Comparison", fontsize=15, fontweight='bold', y=0.99)
@@ -77,7 +84,7 @@ def plot_combined_overview(output_dir: str, dpi: int = 300):
 
     for i, task in enumerate(tasks):
         ax = axes[i]
-        stats_df = load_variant_runs(task)
+        stats_df = load_variant_runs(task, seeds=seeds)
         display_task = TASK_DISPLAY_NAMES.get(task, task.upper())
         ymin = TASK_YMIN.get(task.lower(), 0.35)
 
@@ -125,9 +132,11 @@ def main():
     parser = argparse.ArgumentParser(description="Plot Greedy-Gnorm variants overview.")
     parser.add_argument("--save-dir", type=str, default=os.path.join(BASE_DIR, "figures"), help="Directory to save figures")
     parser.add_argument("--dpi", type=int, default=300, help="Image DPI resolution")
+    parser.add_argument("--seeds", type=str, default="111,222,333,555", help="Comma-separated seeds to aggregate")
     args = parser.parse_args()
 
-    plot_combined_overview(args.save_dir, dpi=args.dpi)
+    seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()] if args.seeds else None
+    plot_combined_overview(args.save_dir, dpi=args.dpi, seeds=seeds)
 
 
 if __name__ == "__main__":

@@ -270,22 +270,29 @@ def summarize_dataframe(df):
     model_name = str(df["model"].iloc[0])
     task_name = str(df["task"].iloc[0])
     step_val = int(df["step"].iloc[0])
+    seed_val = int(df["seed"].iloc[0]) if "seed" in df.columns else -1
 
     for sc in SCORE_COLS:
         order = np.argsort(df[sc].to_numpy(dtype=np.float64), kind="mergesort")
         bot_idx = order[:q_count]
         top_idx = order[-q_count:]
 
+        bot25_ce_abs = float(df.iloc[bot_idx]["val_delta_ce_abs"].mean())
+        top25_ce_abs = float(df.iloc[top_idx]["val_delta_ce_abs"].mean())
+        top_bot_ratio = float(top25_ce_abs / bot25_ce_abs) if bot25_ce_abs > 0 else np.nan
+
         s_entry = {
             "model": model_name,
             "task": task_name,
             "step": step_val,
+            "seed": seed_val,
             "n_heads": len(df),
             "method": sc,
             "bot25_val_delta_ce_signed": float(df.iloc[bot_idx]["val_delta_ce_signed"].mean()),
             "top25_val_delta_ce_signed": float(df.iloc[top_idx]["val_delta_ce_signed"].mean()),
-            "bot25_val_delta_ce_abs": float(df.iloc[bot_idx]["val_delta_ce_abs"].mean()),
-            "top25_val_delta_ce_abs": float(df.iloc[top_idx]["val_delta_ce_abs"].mean()),
+            "bot25_val_delta_ce_abs": bot25_ce_abs,
+            "top25_val_delta_ce_abs": top25_ce_abs,
+            "top_bot_val_delta_ce_abs_ratio": top_bot_ratio,
             "bot25_val_delta_logit_l2": float(df.iloc[bot_idx]["val_delta_logit_l2"].mean()),
             "top25_val_delta_logit_l2": float(df.iloc[top_idx]["val_delta_logit_l2"].mean()),
         }
@@ -299,23 +306,93 @@ def summarize_dataframe(df):
     return summary_rows
 
 
+def _safe_mean_std(vals):
+    arr = np.asarray(vals, dtype=np.float64)
+    mean_v = float(np.nanmean(arr))
+    std_v = float(np.nanstd(arr, ddof=1)) if len(arr) > 1 else 0.0
+    return mean_v, std_v
+
+
 def aggregate_all_per_head(output_dir):
-    """Aggregate all *_per_head.csv files in output_dir into removal_correlation_summary.csv."""
-    paths = sorted(glob.glob(os.path.join(output_dir, "*_per_head.csv")))
+    """Aggregate *_seed*_per_head.csv files into per-seed and 4-seed summary CSVs."""
+    paths = sorted(glob.glob(os.path.join(output_dir, "*_seed*_per_head.csv")))
+    if not paths:
+        paths = sorted(glob.glob(os.path.join(output_dir, "*_per_head.csv")))
     if not paths:
         raise FileNotFoundError(f"No *_per_head.csv files found in {output_dir}")
 
     dfs = [pd.read_csv(p) for p in paths]
-    dfs.sort(key=lambda d: (str(d["model"].iloc[0]), str(d["task"].iloc[0]), int(d["step"].iloc[0])))
+    dfs.sort(
+        key=lambda d: (
+            str(d["model"].iloc[0]),
+            str(d["task"].iloc[0]),
+            int(d["step"].iloc[0]),
+            int(d["seed"].iloc[0]) if "seed" in d.columns else -1,
+        )
+    )
 
-    all_rows = []
+    per_seed_rows = []
     for df in dfs:
-        all_rows.extend(summarize_dataframe(df))
+        per_seed_rows.extend(summarize_dataframe(df))
 
-    summary_df = pd.DataFrame(all_rows)
+    per_seed_df = pd.DataFrame(per_seed_rows)
+    per_seed_path = os.path.join(output_dir, "removal_correlation_per_seed.csv")
+    per_seed_df.to_csv(per_seed_path, index=False)
+
+    method_rank = {m: idx for idx, m in enumerate(SCORE_COLS)}
+    grouped = {}
+    for r in per_seed_rows:
+        key = (r["model"], r["task"], r["step"], r["method"])
+        grouped.setdefault(key, []).append(r)
+
+    summary_rows = []
+    for key in sorted(
+        grouped.keys(),
+        key=lambda k: (k[0], k[1], k[2], method_rank.get(k[3], 999)),
+    ):
+        rows_g = grouped[key]
+        model_name, task_name, step_val, method_name = key
+        m_bot_ce, _ = _safe_mean_std([x["bot25_val_delta_ce_abs"] for x in rows_g])
+        m_top_ce, _ = _safe_mean_std([x["top25_val_delta_ce_abs"] for x in rows_g])
+        m_ratio, s_ratio = _safe_mean_std([x["top_bot_val_delta_ce_abs_ratio"] for x in rows_g])
+        m_bot_l2, _ = _safe_mean_std([x["bot25_val_delta_logit_l2"] for x in rows_g])
+        m_top_l2, _ = _safe_mean_std([x["top25_val_delta_logit_l2"] for x in rows_g])
+
+        agg = {
+            "model": model_name,
+            "task": task_name,
+            "step": step_val,
+            "n_heads": int(rows_g[0]["n_heads"]),
+            "n_seeds": len(rows_g),
+            "method": method_name,
+            "mean_bot25_val_delta_ce_abs": m_bot_ce,
+            "mean_top25_val_delta_ce_abs": m_top_ce,
+            "mean_top_bot_val_delta_ce_abs_ratio": m_ratio,
+            "std_top_bot_val_delta_ce_abs_ratio": s_ratio,
+            "mean_bot25_val_delta_logit_l2": m_bot_l2,
+            "mean_top25_val_delta_logit_l2": m_top_l2,
+        }
+        for tgt in TARGET_COLS:
+            rhos = [x[f"rho_{tgt}"] for x in rows_g]
+            ps = [x[f"p_rho_{tgt}"] for x in rows_g]
+            taus = [x[f"tau_{tgt}"] for x in rows_g]
+            m_rho, s_rho = _safe_mean_std(rhos)
+            m_tau, s_tau = _safe_mean_std(taus)
+            agg[f"mean_rho_{tgt}"] = m_rho
+            agg[f"std_rho_{tgt}"] = s_rho
+            agg[f"n_sig_p05_{tgt}"] = int(sum(1 for p in ps if np.isfinite(p) and p <= 0.05))
+            agg[f"max_p_rho_{tgt}"] = float(np.nanmax(ps))
+            agg[f"mean_tau_{tgt}"] = m_tau
+            agg[f"std_tau_{tgt}"] = s_tau
+        summary_rows.append(agg)
+
+    summary_df = pd.DataFrame(summary_rows)
     summary_path = os.path.join(output_dir, "removal_correlation_summary.csv")
     summary_df.to_csv(summary_path, index=False)
-    print(f"Saved aggregated summary ({len(summary_df)} rows across {len(dfs)} checkpoints) to {summary_path}")
+    print(
+        f"Saved per-seed ({len(per_seed_df)} rows) to {per_seed_path} and "
+        f"aggregated summary ({len(summary_df)} rows across {len(dfs)} checkpoints) to {summary_path}"
+    )
     return summary_df
 
 
@@ -386,6 +463,7 @@ def run_checkpoint(
                 "model": cfg["display_model"],
                 "task": task_key.upper(),
                 "step": step,
+                "seed": int(seed),
                 "layer": layer,
                 "head": head,
             }
@@ -412,7 +490,7 @@ def run_checkpoint(
 
     df = pd.DataFrame(rows)
     per_head_path = os.path.join(
-        output_dir, f"{cfg['file_prefix']}_{task_key}_step{step}_per_head.csv"
+        output_dir, f"{cfg['file_prefix']}_{task_key}_step{step}_seed{seed}_per_head.csv"
     )
     df.to_csv(per_head_path, index=False)
 
@@ -467,6 +545,7 @@ def main():
         default="experiments_results/ablation/removal_correlation",
     )
     parser.add_argument("--aggregate_only", action="store_true")
+    parser.add_argument("--skip_aggregate", action="store_true")
     args = parser.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
@@ -537,7 +616,8 @@ def main():
         del model, ds, tokenizer, val_batches, cal_batches
         clear_memory()
 
-    aggregate_all_per_head(args.output_dir)
+    if not args.skip_aggregate:
+        aggregate_all_per_head(args.output_dir)
 
 
 if __name__ == "__main__":
