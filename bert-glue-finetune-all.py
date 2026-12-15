@@ -111,7 +111,9 @@ def make_sst2_fns(ds, tokenizer, model, device='cuda'):
         nV = torch.zeros(12, 12, device=device)
         sents = sample_datapoints(ds['train']['sentence'])
         num = len(sents)
+        num_batches = 0
         for i in range(0, num, 128):
+            num_batches += 1
             inp = tokenizer(sents[i:i+128], return_tensors='pt', padding=True, truncation=True)
             inp = {k: v.to(device) for k, v in inp.items()}
             model.zero_grad()
@@ -125,7 +127,7 @@ def make_sst2_fns(ds, tokenizer, model, device='cuda'):
                     g = expand_weights_to_768x768(w.grad, pruned_heads[layer])
                     nrm[layer] += g.view(12, 64, 768).norm(p=2, dim=(1, 2)).detach()
         model.zero_grad()
-        norms = (nQ * nK * nV).cpu() / num
+        norms = (nQ.cpu() / num_batches) * (nK.cpu() / num_batches) * (nV.cpu() / num_batches)
         for layer in range(12):
             mask = pruned_heads[layer] if isinstance(pruned_heads[layer], torch.Tensor) else torch.tensor(pruned_heads[layer])
             for h in range(12):
@@ -185,7 +187,9 @@ def make_mnli_fns(ds, tokenizer, model, device='cuda'):
         nV = torch.zeros(12, 12, device=device)
         s1, s2 = sample_datapoints_pair(ds['train']['premise'], ds['train']['hypothesis'])
         num = len(s1)
+        num_batches = 0
         for i in range(0, num, 128):
+            num_batches += 1
             inp = tokenizer(s1[i:i+128], s2[i:i+128], return_tensors='pt', padding=True, truncation=True)
             inp = {k: v.to(device) for k, v in inp.items()}
             model.zero_grad()
@@ -199,7 +203,7 @@ def make_mnli_fns(ds, tokenizer, model, device='cuda'):
                     g = expand_weights_to_768x768(w.grad, pruned_heads[layer])
                     nrm[layer] += g.view(12, 64, 768).norm(p=2, dim=(1, 2)).detach()
         model.zero_grad()
-        norms = (nQ * nK * nV).cpu() / num
+        norms = (nQ.cpu() / num_batches) * (nK.cpu() / num_batches) * (nV.cpu() / num_batches)
         for layer in range(12):
             mask = pruned_heads[layer] if isinstance(pruned_heads[layer], torch.Tensor) else torch.tensor(pruned_heads[layer])
             for h in range(12):
@@ -259,7 +263,9 @@ def make_qnli_fns(ds, tokenizer, model, device='cuda'):
         nV = torch.zeros(12, 12, device=device)
         s1, s2 = sample_datapoints_pair(ds['train']['question'], ds['train']['sentence'])
         num = len(s1)
+        num_batches = 0
         for i in range(0, num, 128):
+            num_batches += 1
             inp = tokenizer(s1[i:i+128], s2[i:i+128], return_tensors='pt', padding=True, truncation=True)
             inp = {k: v.to(device) for k, v in inp.items()}
             model.zero_grad()
@@ -273,7 +279,7 @@ def make_qnli_fns(ds, tokenizer, model, device='cuda'):
                     g = expand_weights_to_768x768(w.grad, pruned_heads[layer])
                     nrm[layer] += g.view(12, 64, 768).norm(p=2, dim=(1, 2)).detach()
         model.zero_grad()
-        norms = (nQ * nK * nV).cpu() / num
+        norms = (nQ.cpu() / num_batches) * (nK.cpu() / num_batches) * (nV.cpu() / num_batches)
         for layer in range(12):
             mask = pruned_heads[layer] if isinstance(pruned_heads[layer], torch.Tensor) else torch.tensor(pruned_heads[layer])
             for h in range(12):

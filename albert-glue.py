@@ -149,7 +149,9 @@ def get_gnorm_scores(ds, model, tokenizer, pruned_heads, batch_size=64, device="
     pl = pruned_heads[0]
     if isinstance(pl, torch.Tensor): pl = pl.cpu().tolist()
 
+    num_batches = 0
     for i in range(0, num_samples, batch_size):
+        num_batches += 1
         b1 = all_k1[i:i+batch_size]
         inputs = tokenizer(b1, return_tensors="pt", padding=True, truncation=True)
         inputs = {k: v.to(device) for k, v in inputs.items()}
@@ -173,9 +175,9 @@ def get_gnorm_scores(ds, model, tokenizer, pruned_heads, batch_size=64, device="
 
         model.zero_grad()
 
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
     scores = norms_Q * norms_K * norms_V
 
     for head in range(12):
@@ -464,7 +466,9 @@ def get_gnorm_scores(ds, model, tokenizer, pruned_heads, batch_size=64, device="
     pl = pruned_heads[0]
     if isinstance(pl, torch.Tensor): pl = pl.cpu().tolist()
 
+    num_batches = 0
     for i in range(0, num_samples, batch_size):
+        num_batches += 1
         b1 = all_k1[i:i+batch_size]
         b2 = all_k2[i:i+batch_size]
         inputs = tokenizer(b1, b2, return_tensors="pt", padding=True, truncation=True)
@@ -489,9 +493,9 @@ def get_gnorm_scores(ds, model, tokenizer, pruned_heads, batch_size=64, device="
 
         model.zero_grad()
 
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
     scores = norms_Q * norms_K * norms_V
 
     for head in range(12):
@@ -784,7 +788,9 @@ def get_gnorm_scores(ds, model, tokenizer, pruned_heads, batch_size=64, device="
     pl = pruned_heads[0]
     if isinstance(pl, torch.Tensor): pl = pl.cpu().tolist()
 
+    num_batches = 0
     for i in range(0, num_samples, batch_size):
+        num_batches += 1
         b1 = all_k1[i:i+batch_size]
         b2 = all_k2[i:i+batch_size]
         inputs = tokenizer(b1, b2, return_tensors="pt", padding=True, truncation=True)
@@ -809,9 +815,9 @@ def get_gnorm_scores(ds, model, tokenizer, pruned_heads, batch_size=64, device="
 
         model.zero_grad()
 
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
     scores = norms_Q * norms_K * norms_V
 
     for head in range(12):

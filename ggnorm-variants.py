@@ -150,7 +150,9 @@ else:
         num_samples = min(1000, len(all_key1))
         all_key1 = sample_datapoints(all_key1, num_samples, seed=SEED)
 
+        num_batches = 0
         for i in range(0, num_samples, batch_size):
+            num_batches += 1
             b_key1 = all_key1[i:i+batch_size]
             inputs = tokenizer(b_key1, return_tensors='pt', padding=True, truncation=True)
             inputs = {k: v.to(device) for k, v in inputs.items()}
@@ -183,9 +185,9 @@ else:
 
         model.zero_grad()
         
-        norms_Q = norms_Q.cpu() / num_samples
-        norms_K = norms_K.cpu() / num_samples
-        norms_V = norms_V.cpu() / num_samples
+        norms_Q = norms_Q.cpu() / num_batches
+        norms_K = norms_K.cpu() / num_batches
+        norms_V = norms_V.cpu() / num_batches
         
         if variant == 'product':
             norms = norms_Q * norms_K * norms_V
@@ -328,7 +330,9 @@ else:
         num_samples = min(1000, len(all_key1))
         all_key1, all_key2 = sample_datapoints_pair(all_key1, all_key2, num_samples, seed=SEED)
 
+        num_batches = 0
         for i in range(0, num_samples, batch_size):
+            num_batches += 1
             b_key1 = all_key1[i:i+batch_size]
             b_key2 = all_key2[i:i+batch_size]
             inputs = tokenizer(b_key1, b_key2, return_tensors='pt', padding=True, truncation=True)
@@ -362,9 +366,9 @@ else:
 
         model.zero_grad()
         
-        norms_Q = norms_Q.cpu() / num_samples
-        norms_K = norms_K.cpu() / num_samples
-        norms_V = norms_V.cpu() / num_samples
+        norms_Q = norms_Q.cpu() / num_batches
+        norms_K = norms_K.cpu() / num_batches
+        norms_V = norms_V.cpu() / num_batches
         
         if variant == 'product':
             norms = norms_Q * norms_K * norms_V

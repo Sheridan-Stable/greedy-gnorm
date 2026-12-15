@@ -156,7 +156,9 @@ def compute_gnorm_family_singlepass(
     n = len(all_k1)
     layers = get_encoder_layers(model, cfg)
 
+    num_batches = 0
     for i in range(0, n, batch_size):
+        num_batches += 1
         b_k1 = all_k1[i : i + batch_size]
         b_k2 = all_k2[i : i + batch_size] if all_k2 is not None else None
         inputs = make_batch_inputs(tokenizer, b_k1, b_k2, device)
@@ -181,9 +183,9 @@ def compute_gnorm_family_singlepass(
 
     model.zero_grad()
 
-    gQ_cpu = norms_Q.cpu() / n
-    gK_cpu = norms_K.cpu() / n
-    gV_cpu = norms_V.cpu() / n
+    gQ_cpu = norms_Q.cpu() / num_batches
+    gK_cpu = norms_K.cpu() / num_batches
+    gV_cpu = norms_V.cpu() / num_batches
 
     return {
         "Gnorm_Product": gQ_cpu * gK_cpu * gV_cpu,

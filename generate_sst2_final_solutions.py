@@ -149,7 +149,9 @@ def get_gnorm_scores_bert(ds, model, tokenizer, pruned_heads, batch_size=128, de
     num_samples = min(num_samples, len(all_key1))
     all_key1 = sample_datapoints(all_key1, num_samples, seed=seed)
 
+    num_batches = 0
     for i in range(0, num_samples, batch_size):
+        num_batches += 1
         b_key1 = all_key1[i:i + batch_size]
         inputs = tokenizer(b_key1, return_tensors="pt", padding=True, truncation=True)
         inputs = {k: v.to(device) for k, v in inputs.items()}
@@ -182,9 +184,9 @@ def get_gnorm_scores_bert(ds, model, tokenizer, pruned_heads, batch_size=128, de
 
     model.zero_grad()
 
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
 
     norms = norms_Q * norms_K * norms_V
 
@@ -218,7 +220,9 @@ def get_gnorm_scores_albert(ds, model, tokenizer, pruned_heads, batch_size=64, d
     if isinstance(pl, torch.Tensor):
         pl = pl.cpu().tolist()
 
+    num_batches = 0
     for i in range(0, num_samples, batch_size):
+        num_batches += 1
         b1 = all_k1[i:i + batch_size]
         inputs = tokenizer(b1, return_tensors="pt", padding=True, truncation=True)
         inputs = {k: v.to(device) for k, v in inputs.items()}
@@ -242,9 +246,9 @@ def get_gnorm_scores_albert(ds, model, tokenizer, pruned_heads, batch_size=64, d
 
         model.zero_grad()
 
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
     scores = norms_Q * norms_K * norms_V
 
     for head in range(12):
@@ -265,7 +269,9 @@ def get_gnorm_scores_roberta(ds, model, tokenizer, pruned_heads, batch_size=128,
     num_samples = min(num_samples, len(all_key1))
     all_key1 = sample_datapoints(all_key1, num_samples, seed=seed)
 
+    num_batches = 0
     for i in range(0, num_samples, batch_size):
+        num_batches += 1
         b_key1 = all_key1[i:i + batch_size]
         inputs = tokenizer(b_key1, return_tensors="pt", padding=True, truncation=True)
         inputs = {k: v.to(device) for k, v in inputs.items()}
@@ -298,9 +304,9 @@ def get_gnorm_scores_roberta(ds, model, tokenizer, pruned_heads, batch_size=128,
 
     model.zero_grad()
 
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
 
     norms = norms_Q * norms_K * norms_V
 
@@ -324,7 +330,9 @@ def get_gnorm_scores_xlmroberta(ds, model, tokenizer, pruned_heads, batch_size=1
     num_samples = min(num_samples, len(all_key1))
     all_key1 = sample_datapoints(all_key1, num_samples, seed=seed)
 
+    num_batches = 0
     for i in range(0, num_samples, batch_size):
+        num_batches += 1
         b_key1 = all_key1[i:i + batch_size]
         inputs = tokenizer(b_key1, return_tensors="pt", padding=True, truncation=True)
         inputs = {k: v.to(device) for k, v in inputs.items()}
@@ -357,9 +365,9 @@ def get_gnorm_scores_xlmroberta(ds, model, tokenizer, pruned_heads, batch_size=1
 
     model.zero_grad()
 
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
 
     norms = norms_Q * norms_K * norms_V
 

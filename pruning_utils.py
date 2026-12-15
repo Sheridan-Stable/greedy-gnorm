@@ -327,7 +327,9 @@ def get_gnorm_scores_singlepass(
     n = len(all_k1)
     layers = get_encoder_layers(model, cfg)
 
+    num_batches = 0
     for i in range(0, n, batch_size):
+        num_batches += 1
         b_k1 = all_k1[i : i + batch_size]
         b_k2 = all_k2[i : i + batch_size] if all_k2 is not None else None
         inputs = make_batch_inputs(tokenizer, b_k1, b_k2, device)
@@ -352,9 +354,9 @@ def get_gnorm_scores_singlepass(
 
     model.zero_grad()
 
-    norms_Q = norms_Q.cpu() / n
-    norms_K = norms_K.cpu() / n
-    norms_V = norms_V.cpu() / n
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
 
     if variant == "product":
         scores = norms_Q * norms_K * norms_V
