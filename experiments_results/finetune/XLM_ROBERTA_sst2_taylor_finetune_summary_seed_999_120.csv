@@ -1,2 +1,0 @@
-Model,Task,Method,Seed,Prune_Steps,Prune_Ratio,Finetune_Epochs,LR,Acc_Dense,Acc_Before_FT,Acc_After_FT,Recovery_Gain,Epoch1_Acc,Epoch2_Acc,Epoch3_Acc
-XLM-RoBERTa,sst2,taylor,999,120,83.3%,3,2e-05,0.9220183486238532,0.8337155963302753,0.8956422018348624,0.06192660550458717,0.875,0.8784403669724771,0.8956422018348624

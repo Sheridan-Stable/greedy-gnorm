@@ -62,22 +62,17 @@ python static-glue/xlmroberta_static.py
 
 ### 4. Post-Pruning Fine-Tuning
 
-Evaluates recovery after fine-tuning (50%, 75%, 83.3% pruned heads):
+Evaluates 4-run post-pruning fine-tuning recovery across unpruned `0%` controls, Greedy-Gnorm (`50%`, `75%`, `83.3%` pruned heads across all 9 model-task configurations), and Dynamic Taylor Importance (`SST-2`), using `finetune_baselines.py` with `pruning_utils.py`:
 
 ```bash
-python bert-glue-finetune-all.py
-python roberta-glue-finetune-all.py
-python xlmroberta-glue-finetune-all.py
+python finetune_baselines.py --mode dense_control --model bert --task sst2 --seed 555
+python finetune_baselines.py --mode gnorm_ft --model bert --task sst2 --milestones 72,108,120 --seed 555
+python finetune_baselines.py --mode taylor_ft --model bert --task sst2 --milestones 72,108,120 --seed 555
 ```
 
-Dense (0%-pruned) fine-tuning controls and Dynamic Taylor post-pruning fine-tuning baselines:
+Legacy single-run convenience scripts (`bert-glue-finetune-all.py`, `roberta-glue-finetune-all.py`, `xlmroberta-glue-finetune-all.py`) are also retained.
 
-```bash
-python finetune_baselines.py --mode dense_control --model xlmroberta --task mnli --seed 999
-python finetune_baselines.py --mode taylor_ft --model bert --task sst2 --seed 999
-```
-
--> **Output:** `experiments_results/finetune/`
+-> **Output:** `experiments_results/finetune/` (aggregated 4-seed table in `finetune_4seed_summary.csv`)
 
 ### 5. Gnorm Aggregation Variants & Q/K/V Ablation
 

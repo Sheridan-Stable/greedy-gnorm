@@ -1,2 +1,0 @@
-Seed,Task,Prune_Steps,Finetune_Epochs,LR,Acc_Before_FT,Acc_After_FT,Recovery_pp
-999,mnli,120,3,2e-05,0.4267957208354559,0.8080489047376465,0.38125318390219054

@@ -1,0 +1,2 @@
+Model,Task,Method,Seed,Prune_Steps,Prune_Ratio,Finetune_Epochs,LR,Acc_Dense,Acc_Before_FT,Acc_After_FT,Recovery_Gain,Epoch1_Acc,Epoch2_Acc,Epoch3_Acc
+BERT,sst2,gnorm,555,120,83.3%,3,2e-05,0.9243119266055045,0.7855504587155964,0.875,0.08944954128440363,0.8830275229357798,0.8784403669724771,0.875
