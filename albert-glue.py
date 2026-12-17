@@ -12,6 +12,14 @@ import torch.nn.modules.linear
 import argparse
 import random
 import time
+import numpy as np
+
+def set_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 def sync_time():
     if torch.cuda.is_available():
@@ -322,6 +330,7 @@ def get_attr_scores(ds, model, tokenizer, pruned_heads, batch_size=64, device="c
     return scores
 
 def run_pruning(ds, model, tokenizer, method="gnorm"):
+    set_seed(SEED)
     head_mask = torch.ones(1, 12)
     accs = []
     step_times = []
@@ -644,6 +653,7 @@ def get_attr_scores(ds, model, tokenizer, pruned_heads, batch_size=64, device="c
     return scores
 
 def run_pruning(ds, model, tokenizer, method="gnorm"):
+    set_seed(SEED)
     head_mask = torch.ones(1, 12)
     accs = []
     step_times = []
@@ -966,6 +976,7 @@ def get_attr_scores(ds, model, tokenizer, pruned_heads, batch_size=64, device="c
     return scores
 
 def run_pruning(ds, model, tokenizer, method="gnorm"):
+    set_seed(SEED)
     head_mask = torch.ones(1, 12)
     accs = []
     step_times = []

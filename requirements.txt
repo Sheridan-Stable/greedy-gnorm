@@ -5,3 +5,4 @@ textpruner==1.1.post2
 tqdm==4.66.1
 matplotlib==3.8.2
 pandas==2.1.4
+scipy>=1.10

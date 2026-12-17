@@ -21,11 +21,11 @@ pip install -r requirements.txt
 
 ## Running Experiments
 
-All scripts run from the repository root. Pass `--seed <SEED>` to set random seeds (default: 555).
+All scripts run from the repository root. Pass `--seed <SEED>` to set random seeds (default: `555`). Four-run manuscript results average seeds `111, 222, 333, 555`.
 
 ### 1. Dynamic Head Pruning (Greedy-Gnorm & Baselines)
 
-Runs Greedy-Gnorm, Taylor Importance, and Self-Attention Attribution:
+Runs Greedy-Gnorm (using single-pass mini-batch gradients normalized by batch count $B$), Taylor Importance, and Self-Attention Attribution:
 
 ```bash
 python bert-glue.py          # BERT (SST-2, MNLI, QNLI)
@@ -62,7 +62,7 @@ python static-glue/xlmroberta_static.py
 
 ### 4. Post-Pruning Fine-Tuning
 
-Evaluates 4-run post-pruning fine-tuning recovery across unpruned `0%` controls, Greedy-Gnorm (`50%`, `75%`, `83.3%` pruned heads across all 9 model-task configurations), and Dynamic Taylor Importance (`SST-2`), using `finetune_baselines.py` with `pruning_utils.py`:
+Evaluates 4-run (seeds `111, 222, 333, 555`) post-pruning fine-tuning recovery across unpruned `0%` controls, Greedy-Gnorm (`50%`, `75%`, `83.3%` pruned heads across all 9 model-task configurations), and Dynamic Taylor Importance (`SST-2`), using `finetune_baselines.py` with `pruning_utils.py`:
 
 ```bash
 python finetune_baselines.py --mode dense_control --model bert --task sst2 --seed 555
@@ -84,10 +84,10 @@ python ggnorm-variants.py
 
 -> **Output:** `experiments_results/glue/`
 
-Compares aggregation variants (`Product`, `Sum`, `Max`) and individual Q/K/V gradient-norm projections (`G_Q`, `G_K`, `G_V`) on BERT (SST-2 and MNLI):
+Compares aggregation variants (`Product`, `Sum`, `Max`) and individual Q/K/V gradient-norm projections (`G_Q`, `G_K`, `G_V`) on BERT (SST-2 and MNLI); 4-run manuscript results average seeds `111, 222, 333, 555`:
 
 ```bash
-python ggnorm_qkv_ablation.py --tasks sst2,mnli --variants product,sum,max,q,k,v --seed 999
+python ggnorm_qkv_ablation.py --tasks sst2,mnli --variants product,sum,max,q,k,v --seed 555
 ```
 
 -> **Output:** `experiments_results/ablation/`
@@ -104,10 +104,10 @@ python benchmark_timing_memory.py --seed 555
 
 ### 7. Leave-One-Out Head Removal Correlation
 
-Evaluates rank correlation between head importance scores and empirical leave-one-out head removal perturbations (cross-entropy loss change and logit shift) across BERT, RoBERTa, and XLM-RoBERTa:
+Evaluates rank correlation between head importance scores and empirical leave-one-out head removal perturbations (cross-entropy loss change and logit shift) across BERT, RoBERTa, and XLM-RoBERTa; 4-run manuscript results average seeds `111, 222, 333, 555`:
 
 ```bash
-python eval_removal_correlation.py --seed 999
+python eval_removal_correlation.py --seed 555
 ```
 
 -> **Output:** `experiments_results/ablation/removal_correlation/`
@@ -132,7 +132,6 @@ python generate_sst2_final_solutions.py  # SST-2 head retention masks
 
 ```bash
 python generate_glue_results_table.py            # Dynamic benchmark results
-python static-glue/generate_static_glue_table.py # Static baseline comparison
 python generate_finetune_table.py                # Post-pruning fine-tuning recovery
 python generate_timing_table.py                  # Wall-clock execution timing
 ```

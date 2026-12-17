@@ -1,34 +1,17 @@
-## Added
+# Changelog
 
-- `bert-glue.py`: for BERT on GLUE.
-- `xlmroberta-glue.py`: for XLM-RoBERTa on GLUE.
-- `albert-glue.py`: for ALBERT on GLUE.
-- `roberta-glue.py`: for RoBERTa on GLUE
-- `plot_glue.py`: for plotting the pruning trajectories for each model and a master overview plot.
-- Pruning results (3 seeds per task per model):
-  - 3x3=9 `experiments_results/glue/BERT_*/`
-  - 3x3=9 `experiments_results/glue/ALBERT_*/`
-  - 3x3=9 `experiments_results/glue/ROBERTA_*/`
-  - 3x3=9 `experiments_results/glue/XLM_ROBERTA_*/`
-  - `experiments_results/summary_pruning_report.csv`
+## v2026.09
 
-- We output 4+4 (png + pdf) figures in the `figures` folder:
-  - `bert_pruning_trajectories.*`
-  - `albert_pruning_trajectories.*`
-  - `roberta_pruning_trajectories.*`
-  - `xlm_roberta_pruning_trajectories.*`
-- And a consolidated figure `glue_master_overview.*`
+- **Single-pass Greedy-Gnorm scoring & $1/B$ normalization**: Removed the redundant per-layer forward/backward loop so Greedy-Gnorm executes in $O(NB)$ single-pass complexity, and normalized accumulated head gradient norms by the mini-batch count $B$ to match the manuscript equations.
+- **Shared utilities (`pruning_utils.py`)**: Centralized model/task configurations, head importance scoring, evaluation, fine-tuning, and deterministic seeding (`set_seed`).
+- **4-seed post-pruning fine-tuning (`finetune_baselines.py`)**: Added 4-seed (`111, 222, 333, 555`) post-pruning fine-tuning across BERT, RoBERTa, and XLM-RoBERTa, including unpruned `0%` controls and SST-2 Dynamic Taylor Importance fine-tuning (`experiments_results/finetune/finetune_4seed_summary.csv`).
+- **4-seed Appendix A ablations**: Added full-trajectory Q/K/V gradient-norm ablation (`ggnorm_qkv_ablation.py`) and leave-one-out head removal correlation (`eval_removal_correlation.py`) averaged over seeds `111, 222, 333, 555`.
+- **Timing & peak GPU memory benchmark (`benchmark_timing_memory.py`)**: Added wall-clock runtime and step-0 peak VRAM benchmarking on XLM-RoBERTa (MNLI).
+- **Per-run deterministic seeding**: Added `set_seed(SEED)` at the start of every `run_pruning()` call in `bert-glue.py`, `roberta-glue.py`, `xlmroberta-glue.py`, and `albert-glue.py`.
+- **Documentation & dependencies**: Updated `README.md` (removed nonexistent script reference, aligned seed examples to `555`, documented 4-seed protocol) and added `scipy>=1.10` to `requirements.txt`.
 
-- `ggnorm-variants.py`: for evaluating Greedy Gnorm product, sum, and max variants on BERT (SST-2 and MNLI).
-- `plot_ggnorm_variants.py`: for plotting Greedy Gnorm variant trajectories on BERT (SST-2, MNLI, and combined overview plot with flattened bottom legend).
-- Gnorm variants results:
-  - `experiments_results/glue/BERT_sst2_ggnorm_variants_seed_*.csv`
-  - `experiments_results/glue/BERT_mnli_ggnorm_variants_seed_*.csv`
-- We output 3+3 (png + pdf) variant figures in the `figures` folder:
-  - `bert_sst2_ggnorm_variants.*`
-  - `bert_mnli_ggnorm_variants.*`
-  - `bert_ggnorm_variants_overview.*`
+## v2026.08
 
-## Updated
-
-- `*-glue.py` now logs time for pruning; output at `experiments_results/glue/*_*_timing_*.csv`
+- **Dynamic & static GLUE pruning benchmarks**: Added standalone dynamic pruning scripts (`bert-glue.py`, `albert-glue.py`, `roberta-glue.py`, `xlmroberta-glue.py`), Attention Entropy baselines (`*-ae-glue.py`), static one-shot baselines (`static-glue/*_static.py`), and per-step timing logs (`experiments_results/glue/*_*_timing_*.csv`).
+- **Gnorm aggregation variants**: Added `ggnorm-variants.py` and `plot_ggnorm_variants.py` comparing Product, Sum, and Max aggregation on BERT (SST-2 and MNLI).
+- **Post-pruning fine-tuning & figure/table generation**: Added legacy fine-tuning scripts (`*-glue-finetune-all.py`), trajectory and head-mask plotting scripts (`plot_all_static_dynamic_glue.py`, `generate_sst2_final_solutions.py`), and LaTeX table generators (`generate_glue_results_table.py`, `generate_finetune_table.py`, `generate_timing_table.py`).
