@@ -69,7 +69,7 @@ def main():
     )
     parser.add_argument("--tasks", type=str, default="sst2,mnli")
     parser.add_argument("--variants", type=str, default="product,sum,max,q,k,v")
-    parser.add_argument("--seed", type=int, default=999)
+    parser.add_argument("--seed", type=int, default=555)
     parser.add_argument("--batch_size", type=int, default=128)
     parser.add_argument("--num_samples", type=int, default=1000)
     parser.add_argument("--eval_every", type=int, default=1)

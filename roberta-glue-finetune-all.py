@@ -12,7 +12,7 @@ import argparse
 import random
 
 parser = argparse.ArgumentParser(description="RoBERTa GLUE Pruning + Post-Pruning Fine-Tuning (all tasks)")
-parser.add_argument("--seed", type=int, default=999)
+parser.add_argument("--seed", type=int, default=555)
 parser.add_argument("--prune_steps", type=int, default=108)
 parser.add_argument("--finetune_epochs", type=int, default=3)
 parser.add_argument("--lr", type=float, default=2e-5)

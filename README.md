@@ -1,6 +1,6 @@
 # Greedy-Gnorm: A Gradient Matrix Norm-Based Method for Attention Head Pruning
 
-This repository contains computer code for reproducing the results numerical described in the manuscript “Greedy-Gnorm: A Gradient Matrix Norm-Based Method for Attention Head Pruning” (currently under review with Machine Learning - Springer Nature).
+This repository contains computer code for reproducing the numerical results described in the manuscript “Greedy-Gnorm: A Gradient Matrix Norm-Based Method for Attention Head Pruning” (currently under review with Machine Learning - Springer Nature).
 
 ---
 
@@ -21,7 +21,7 @@ pip install -r requirements.txt
 
 ## Running Experiments
 
-All scripts run from the repository root. Pass `--seed <SEED>` to set random seeds (default: `555`). Four-run manuscript results average seeds `111, 222, 333, 555`.
+All experiment scripts run from the repository root. Pass `--seed <SEED>` to set random seeds (default: `555`). Four-run manuscript results average seeds `111, 222, 333, 555`.
 
 ### 1. Dynamic Head Pruning (Greedy-Gnorm & Baselines)
 
@@ -76,31 +76,25 @@ Legacy single-run convenience scripts (`bert-glue-finetune-all.py`, `roberta-glu
 
 ### 5. Gnorm Aggregation Variants & Q/K/V Ablation
 
-Compares Product, Sum, and Max aggregation of Q/K/V gradient norms on BERT:
-
-```bash
-python ggnorm-variants.py
-```
-
--> **Output:** `experiments_results/glue/`
-
 Compares aggregation variants (`Product`, `Sum`, `Max`) and individual Q/K/V gradient-norm projections (`G_Q`, `G_K`, `G_V`) on BERT (SST-2 and MNLI); 4-run manuscript results average seeds `111, 222, 333, 555`:
 
 ```bash
 python ggnorm_qkv_ablation.py --tasks sst2,mnli --variants product,sum,max,q,k,v --seed 555
 ```
 
+The legacy 3-variant script (`ggnorm-variants.py`) from `v2026.08` is also retained.
+
 -> **Output:** `experiments_results/ablation/`
 
-### 6. Timing & Peak GPU Memory Benchmark
+### 6. Timing Benchmark
 
-Benchmarks single-pass Greedy-Gnorm wall-clock runtime and step-0 peak GPU memory (VRAM) against Taylor Importance and Self-Attention Attribution on XLM-RoBERTa (MNLI):
+Benchmarks single-pass Greedy-Gnorm wall-clock runtime and scoring vs. evaluation breakdown against Taylor Importance and Self-Attention Attribution on XLM-RoBERTa (MNLI):
 
 ```bash
 python benchmark_timing_memory.py --seed 555
 ```
 
--> **Output:** `experiments_results/timing/`
+-> **Output:** `experiments_results/timing/` (`XLM_ROBERTA_mnli_singlepass_timing_seed_555.csv` backs the Appendix C breakdown)
 
 ### 7. Leave-One-Out Head Removal Correlation
 
@@ -137,6 +131,8 @@ python generate_timing_table.py                  # Wall-clock execution timing
 ```
 
 -> **Output:** Printed directly to `stdout`
+
+Additional summary tables are saved directly as CSVs: `experiments_results/ablation/removal_correlation/removal_correlation_summary.csv` (Table A2) and `experiments_results/glue/*_timing_seed_555.csv` (Table C6).
 
 ---
 
