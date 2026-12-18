@@ -535,10 +535,10 @@ def main():
     parser.add_argument(
         "--configs",
         type=str,
-        default="bert:sst2:0,72;roberta:sst2:0,72;xlmroberta:sst2:0;bert:mnli:0,72",
+        default="bert:sst2:0,72;bert:mnli:0,72;bert:qnli:0,72;roberta:sst2:0,72;roberta:mnli:0,72;roberta:qnli:0,72;xlmroberta:sst2:0,72;xlmroberta:mnli:0,72;xlmroberta:qqp:0,72",
         help="Semicolon-separated model:task:step1,step2 targets",
     )
-    parser.add_argument("--seed", type=int, default=999)
+    parser.add_argument("--seed", type=int, default=555)
     parser.add_argument("--num_samples", type=int, default=1000)
     parser.add_argument("--batch_size", type=int, default=128)
     parser.add_argument(
