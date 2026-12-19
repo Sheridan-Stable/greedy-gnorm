@@ -1,6 +1,6 @@
 # Changelog
 
-## v2026.09
+## v2026.12
 
 - **Single-pass Greedy-Gnorm scoring & $1/B$ normalization**: Removed the redundant per-layer forward/backward loop so Greedy-Gnorm executes in $O(NB)$ single-pass complexity, and normalized accumulated head gradient norms by the mini-batch count $B$ to match the manuscript equations.
 - **Shared utilities (`pruning_utils.py`)**: Centralized model/task configurations, head importance scoring, evaluation, fine-tuning, and deterministic seeding (`set_seed`).
