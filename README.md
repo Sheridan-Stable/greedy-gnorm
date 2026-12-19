@@ -145,10 +145,10 @@ Post technical questions as an [issue](https://github.com/Sheridan-Stable/greedy
 ## Citation
 
 ```bibtex
-@article{Guo2026,
+@article{Ahmed202x,
   title={Greedy-Gnorm: A Gradient Matrix Norm-Based Method for Attention Head Pruning},
-  author={Guo, Yuxi and Ahmed, Zeyad and Sheridan, Paul and Farooque, Aitazaz A.},
+  author={Ahmed, Zeyad and Guo, Yuxi and Sheridan, Paul and Farooque, Aitazaz A.},
   journal={xxxxx},
-  year={2026}
+  year={202x}
 }
 ```
