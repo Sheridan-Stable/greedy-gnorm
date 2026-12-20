@@ -12,7 +12,7 @@ import argparse
 import random
 
 parser = argparse.ArgumentParser(description="XLM-RoBERTa GLUE Pruning + Post-Pruning Fine-Tuning (all tasks)")
-parser.add_argument("--seed", type=int, default=999)
+parser.add_argument("--seed", type=int, default=555)
 parser.add_argument("--prune_steps", type=int, default=108)
 parser.add_argument("--finetune_epochs", type=int, default=3)
 parser.add_argument("--lr", type=float, default=2e-5)
@@ -76,8 +76,8 @@ def get_new_head_mask(head_mask, scores):
         mask[min_pos[0]][min_pos[1]] = 0
     return mask
 
-def finalize_norms(nQ, nK, nV, pruned_heads, num):
-    norms = (nQ * nK * nV).cpu() / num
+def finalize_norms(nQ, nK, nV, pruned_heads, num_batches):
+    norms = (nQ.cpu() / num_batches) * (nK.cpu() / num_batches) * (nV.cpu() / num_batches)
     for layer in range(12):
         mask = pruned_heads[layer] if isinstance(pruned_heads[layer], torch.Tensor) else torch.tensor(pruned_heads[layer])
         for h in range(12):
@@ -111,19 +111,22 @@ def make_sst2_fns(ds, tokenizer, model, device='cuda'):
         nV = torch.zeros(12, 12, device=device)
         sents = sample_datapoints(ds['train']['sentence'])
         num = len(sents)
-        for layer in range(12):
-            attn = model.roberta.encoder.layer[layer].attention.self
-            wQ, wK, wV = attn.query.weight, attn.key.weight, attn.value.weight
-            for i in range(0, num, 128):
-                inp = tokenizer(sents[i:i+128], return_tensors='pt', padding=True, truncation=True)
-                inp = {k: v.to(device) for k, v in inp.items()}
-                model(**inp).logits.norm().backward()
-                if wQ.grad is None or wQ.size(1) == 0:
-                    model.zero_grad(); continue
+        num_batches = 0
+        for i in range(0, num, 128):
+            num_batches += 1
+            inp = tokenizer(sents[i:i+128], return_tensors='pt', padding=True, truncation=True)
+            inp = {k: v.to(device) for k, v in inp.items()}
+            model.zero_grad()
+            model(**inp).logits.norm().backward()
+            for layer in range(12):
+                attn = model.roberta.encoder.layer[layer].attention.self
+                wQ, wK, wV = attn.query.weight, attn.key.weight, attn.value.weight
+                if wQ.grad is None or wQ.size(0) == 0 or wQ.size(1) == 0:
+                    continue
                 for nrm, w in [(nQ, wQ), (nK, wK), (nV, wV)]:
-                    nrm[layer] += expand_weights_to_768x768(w.grad, pruned_heads[layer]).view(12, 64, 768).norm(p=2, dim=(1, 2))
-                model.zero_grad()
-        return finalize_norms(nQ, nK, nV, pruned_heads, num)
+                    nrm[layer] += expand_weights_to_768x768(w.grad, pruned_heads[layer]).view(12, 64, 768).norm(p=2, dim=(1, 2)).detach()
+        model.zero_grad()
+        return finalize_norms(nQ, nK, nV, pruned_heads, num_batches)
 
     def finetune():
         model.to(device)
@@ -178,19 +181,22 @@ def make_mnli_fns(ds, tokenizer, model, device='cuda'):
         nV = torch.zeros(12, 12, device=device)
         s1, s2 = sample_datapoints_pair(ds['train']['premise'], ds['train']['hypothesis'])
         num = len(s1)
-        for layer in range(12):
-            attn = model.roberta.encoder.layer[layer].attention.self
-            wQ, wK, wV = attn.query.weight, attn.key.weight, attn.value.weight
-            for i in range(0, num, 128):
-                inp = tokenizer(s1[i:i+128], s2[i:i+128], return_tensors='pt', padding=True, truncation=True)
-                inp = {k: v.to(device) for k, v in inp.items()}
-                model(**inp).logits.norm().backward()
-                if wQ.grad is None or wQ.size(1) == 0:
-                    model.zero_grad(); continue
+        num_batches = 0
+        for i in range(0, num, 128):
+            num_batches += 1
+            inp = tokenizer(s1[i:i+128], s2[i:i+128], return_tensors='pt', padding=True, truncation=True)
+            inp = {k: v.to(device) for k, v in inp.items()}
+            model.zero_grad()
+            model(**inp).logits.norm().backward()
+            for layer in range(12):
+                attn = model.roberta.encoder.layer[layer].attention.self
+                wQ, wK, wV = attn.query.weight, attn.key.weight, attn.value.weight
+                if wQ.grad is None or wQ.size(0) == 0 or wQ.size(1) == 0:
+                    continue
                 for nrm, w in [(nQ, wQ), (nK, wK), (nV, wV)]:
-                    nrm[layer] += expand_weights_to_768x768(w.grad, pruned_heads[layer]).view(12, 64, 768).norm(p=2, dim=(1, 2))
-                model.zero_grad()
-        return finalize_norms(nQ, nK, nV, pruned_heads, num)
+                    nrm[layer] += expand_weights_to_768x768(w.grad, pruned_heads[layer]).view(12, 64, 768).norm(p=2, dim=(1, 2)).detach()
+        model.zero_grad()
+        return finalize_norms(nQ, nK, nV, pruned_heads, num_batches)
 
     def finetune():
         model.to(device)
@@ -245,19 +251,22 @@ def make_qqp_fns(ds, tokenizer, model, device='cuda'):
         nV = torch.zeros(12, 12, device=device)
         s1, s2 = sample_datapoints_pair(ds['train']['question1'], ds['train']['question2'])
         num = len(s1)
-        for layer in range(12):
-            attn = model.roberta.encoder.layer[layer].attention.self
-            wQ, wK, wV = attn.query.weight, attn.key.weight, attn.value.weight
-            for i in range(0, num, 128):
-                inp = tokenizer(s1[i:i+128], s2[i:i+128], return_tensors='pt', padding=True, truncation=True)
-                inp = {k: v.to(device) for k, v in inp.items()}
-                model(**inp).logits.norm().backward()
-                if wQ.grad is None or wQ.size(1) == 0:
-                    model.zero_grad(); continue
+        num_batches = 0
+        for i in range(0, num, 128):
+            num_batches += 1
+            inp = tokenizer(s1[i:i+128], s2[i:i+128], return_tensors='pt', padding=True, truncation=True)
+            inp = {k: v.to(device) for k, v in inp.items()}
+            model.zero_grad()
+            model(**inp).logits.norm().backward()
+            for layer in range(12):
+                attn = model.roberta.encoder.layer[layer].attention.self
+                wQ, wK, wV = attn.query.weight, attn.key.weight, attn.value.weight
+                if wQ.grad is None or wQ.size(0) == 0 or wQ.size(1) == 0:
+                    continue
                 for nrm, w in [(nQ, wQ), (nK, wK), (nV, wV)]:
-                    nrm[layer] += expand_weights_to_768x768(w.grad, pruned_heads[layer]).view(12, 64, 768).norm(p=2, dim=(1, 2))
-                model.zero_grad()
-        return finalize_norms(nQ, nK, nV, pruned_heads, num)
+                    nrm[layer] += expand_weights_to_768x768(w.grad, pruned_heads[layer]).view(12, 64, 768).norm(p=2, dim=(1, 2)).detach()
+        model.zero_grad()
+        return finalize_norms(nQ, nK, nV, pruned_heads, num_batches)
 
     def finetune():
         model.to(device)
@@ -321,7 +330,7 @@ def run_task(task_name, get_acc, get_gnorm, finetune, model_tag):
 if args.task in ["all", "sst2"]:
     print("Loading XLM-RoBERTa-SST-2...")
     tokenizer = AutoTokenizer.from_pretrained("Ibrahim-Alam/finetuning-xlm-roberta-base-on-sst2")
-    model     = AutoModelForSequenceClassification.from_pretrained("Ibrahim-Alam/finetuning-xlm-roberta-base-on-sst2", output_attentions=True)
+    model     = AutoModelForSequenceClassification.from_pretrained("Ibrahim-Alam/finetuning-xlm-roberta-base-on-sst2", output_attentions=False)
     ds        = load_dataset("glue", "sst2")
     get_acc, get_gnorm, finetune = make_sst2_fns(ds, tokenizer, model)
     run_task("sst2", get_acc, get_gnorm, finetune, "XLM_ROBERTA")
@@ -333,7 +342,7 @@ if args.task in ["all", "sst2"]:
 if args.task in ["all", "mnli"]:
     print("Loading XLM-RoBERTa-MNLI...")
     tokenizer = AutoTokenizer.from_pretrained("hiewbt/xlm-roberta-base-mnli")
-    model     = AutoModelForSequenceClassification.from_pretrained("hiewbt/xlm-roberta-base-mnli", output_attentions=True)
+    model     = AutoModelForSequenceClassification.from_pretrained("hiewbt/xlm-roberta-base-mnli", output_attentions=False)
     ds        = load_dataset("glue", "mnli")
     get_acc, get_gnorm, finetune = make_mnli_fns(ds, tokenizer, model)
     run_task("mnli", get_acc, get_gnorm, finetune, "XLM_ROBERTA")
@@ -345,7 +354,7 @@ if args.task in ["all", "mnli"]:
 if args.task in ["all", "qqp"]:
     print("Loading XLM-RoBERTa-QQP...")
     tokenizer = AutoTokenizer.from_pretrained("tmnam20/xlm-roberta-base-qqp-100")
-    model     = AutoModelForSequenceClassification.from_pretrained("tmnam20/xlm-roberta-base-qqp-100", output_attentions=True)
+    model     = AutoModelForSequenceClassification.from_pretrained("tmnam20/xlm-roberta-base-qqp-100", output_attentions=False)
     ds        = load_dataset("glue", "qqp")
     get_acc, get_gnorm, finetune = make_qqp_fns(ds, tokenizer, model)
     run_task("qqp", get_acc, get_gnorm, finetune, "XLM_ROBERTA")

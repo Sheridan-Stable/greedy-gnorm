@@ -1,0 +1,2 @@
+Model,Task,Method,Seed,Prune_Steps,Prune_Ratio,Finetune_Epochs,LR,Acc_Dense,Acc_Before_FT,Acc_After_FT,Recovery_Gain,Epoch1_Acc,Epoch2_Acc,Epoch3_Acc
+BERT,qnli,Dense_Control,222,0,0.0%,3,2e-05,0.9154310818231741,0.9154310818231741,0.914332784184514,-0.0010982976386600951,0.9084751967783269,0.9075599487461102,0.914332784184514

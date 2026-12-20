@@ -12,6 +12,14 @@ import torch.nn.modules.linear
 import argparse
 import random
 import time
+import numpy as np
+
+def set_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 def sync_time():
     if torch.cuda.is_available():
@@ -116,7 +124,7 @@ print("="*50 + "\n")
 # ==========================================
 print("Loading SST2...")
 tokenizer = AutoTokenizer.from_pretrained("textattack/bert-base-uncased-SST-2")
-model = AutoModelForSequenceClassification.from_pretrained("textattack/bert-base-uncased-SST-2", output_attentions=True)
+model = AutoModelForSequenceClassification.from_pretrained("textattack/bert-base-uncased-SST-2", output_attentions=False)
 ds = load_dataset("glue", "sst2")
 
 def get_acc(ds, model, tokenizer, size=len(ds['validation']), device='cuda', batch_size=128):
@@ -154,43 +162,44 @@ def get_gnorm_scores(ds, model, tokenizer, pruned_heads, batch_size=128, device=
     num_samples = min(1000, len(all_key1))
     all_key1 = sample_datapoints(all_key1, num_samples, seed=SEED)
 
-    for layer in range(12):
-        attention_layer = model.bert.encoder.layer[layer].attention.self
-        heads_Q_weight = attention_layer.query.weight
-        heads_K_weight = attention_layer.key.weight
-        heads_V_weight = attention_layer.value.weight
-        
-        for i in range(0, num_samples, batch_size):
-            b_key1 = all_key1[i:i+batch_size]
-            inputs = tokenizer(b_key1, return_tensors='pt', padding=True, truncation=True)
-            inputs = {k: v.to(device) for k, v in inputs.items()}
+    num_batches = 0
+    for i in range(0, num_samples, batch_size):
+        num_batches += 1
+        b_key1 = all_key1[i:i+batch_size]
+        inputs = tokenizer(b_key1, return_tensors='pt', padding=True, truncation=True)
+        inputs = {k: v.to(device) for k, v in inputs.items()}
 
-            outputs = model(**inputs)
-            loss = torch.norm(outputs.logits)
-            model.zero_grad()
-            loss.backward()
-            
-            if heads_Q_weight.grad is None or heads_Q_weight.size(1) == 0:
-                model.zero_grad()
+        outputs = model(**inputs)
+        loss = torch.norm(outputs.logits)
+        model.zero_grad()
+        loss.backward()
+
+        for layer in range(12):
+            attention_layer = model.bert.encoder.layer[layer].attention.self
+            heads_Q_weight = attention_layer.query.weight
+            heads_K_weight = attention_layer.key.weight
+            heads_V_weight = attention_layer.value.weight
+
+            if heads_Q_weight.grad is None or heads_Q_weight.size(0) == 0 or heads_Q_weight.size(1) == 0:
                 continue
-                
+
             GQ  = expand_weights_to_768x768(heads_Q_weight.grad, pruned_heads[layer])
             GK  = expand_weights_to_768x768(heads_K_weight.grad, pruned_heads[layer])
             GV  = expand_weights_to_768x768(heads_V_weight.grad, pruned_heads[layer])
-            
+
             tensor_Q = GQ.view(12, 64, 768)
             tensor_K = GK.view(12, 64, 768)
             tensor_V = GV.view(12, 64, 768)
-            
-            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2))
-            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2))
-            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2))
-        
-        model.zero_grad()
+
+            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2)).detach()
+            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2)).detach()
+            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2)).detach()
+
+    model.zero_grad()
     
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
     
     norms = norms_Q * norms_K * norms_V
     
@@ -351,6 +360,7 @@ def get_attr_scores(ds, model, tokenizer, pruned_heads, batch_size=128, device='
     return scores
 
 def run_pruning(ds, model, tokenizer, method='gnorm'):
+    set_seed(SEED)
     head_mask = torch.ones(12, 12)
     accs = []
     step_times = []
@@ -450,7 +460,7 @@ print("="*50 + "\n")
 # ==========================================
 print("Loading MNLI...")
 tokenizer = AutoTokenizer.from_pretrained("textattack/bert-base-uncased-MNLI")
-model = AutoModelForSequenceClassification.from_pretrained("textattack/bert-base-uncased-MNLI", output_attentions=True)
+model = AutoModelForSequenceClassification.from_pretrained("textattack/bert-base-uncased-MNLI", output_attentions=False)
 ds = load_dataset("glue", "mnli")
 
 def get_acc(ds, model, tokenizer, size=len(ds['validation_matched']), device='cuda', batch_size=128):
@@ -496,44 +506,45 @@ def get_gnorm_scores(ds, model, tokenizer, pruned_heads, batch_size=128, device=
     num_samples = min(1000, len(all_key1))
     all_key1, all_key2 = sample_datapoints_pair(all_key1, all_key2, num_samples, seed=SEED)
 
-    for layer in range(12):
-        attention_layer = model.bert.encoder.layer[layer].attention.self
-        heads_Q_weight = attention_layer.query.weight
-        heads_K_weight = attention_layer.key.weight
-        heads_V_weight = attention_layer.value.weight
-        
-        for i in range(0, num_samples, batch_size):
-            b_key1 = all_key1[i:i+batch_size]
-            b_key2 = all_key2[i:i+batch_size]
-            inputs = tokenizer(b_key1, b_key2, return_tensors='pt', padding=True, truncation=True)
-            inputs = {k: v.to(device) for k, v in inputs.items()}
+    num_batches = 0
+    for i in range(0, num_samples, batch_size):
+        num_batches += 1
+        b_key1 = all_key1[i:i+batch_size]
+        b_key2 = all_key2[i:i+batch_size]
+        inputs = tokenizer(b_key1, b_key2, return_tensors='pt', padding=True, truncation=True)
+        inputs = {k: v.to(device) for k, v in inputs.items()}
 
-            outputs = model(**inputs)
-            loss = torch.norm(outputs.logits)
-            model.zero_grad()
-            loss.backward()
-            
-            if heads_Q_weight.grad is None or heads_Q_weight.size(1) == 0:
-                model.zero_grad()
+        outputs = model(**inputs)
+        loss = torch.norm(outputs.logits)
+        model.zero_grad()
+        loss.backward()
+
+        for layer in range(12):
+            attention_layer = model.bert.encoder.layer[layer].attention.self
+            heads_Q_weight = attention_layer.query.weight
+            heads_K_weight = attention_layer.key.weight
+            heads_V_weight = attention_layer.value.weight
+
+            if heads_Q_weight.grad is None or heads_Q_weight.size(0) == 0 or heads_Q_weight.size(1) == 0:
                 continue
-                
+
             GQ  = expand_weights_to_768x768(heads_Q_weight.grad, pruned_heads[layer])
             GK  = expand_weights_to_768x768(heads_K_weight.grad, pruned_heads[layer])
             GV  = expand_weights_to_768x768(heads_V_weight.grad, pruned_heads[layer])
-            
+
             tensor_Q = GQ.view(12, 64, 768)
             tensor_K = GK.view(12, 64, 768)
             tensor_V = GV.view(12, 64, 768)
-            
-            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2))
-            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2))
-            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2))
-        
-        model.zero_grad()
+
+            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2)).detach()
+            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2)).detach()
+            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2)).detach()
+
+    model.zero_grad()
     
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
     
     norms = norms_Q * norms_K * norms_V
     
@@ -699,6 +710,7 @@ def get_attr_scores(ds, model, tokenizer, pruned_heads, batch_size=128, device='
     return scores
 
 def run_pruning(ds, model, tokenizer, method='gnorm'):
+    set_seed(SEED)
     head_mask = torch.ones(12, 12)
     accs = []
     step_times = []
@@ -796,7 +808,7 @@ print("="*50 + "\n")
 # ==========================================
 print("Loading QNLI...")
 tokenizer = AutoTokenizer.from_pretrained("textattack/bert-base-uncased-QNLI")
-model = AutoModelForSequenceClassification.from_pretrained("textattack/bert-base-uncased-QNLI", output_attentions=True)
+model = AutoModelForSequenceClassification.from_pretrained("textattack/bert-base-uncased-QNLI", output_attentions=False)
 ds = load_dataset("glue", "qnli")
 
 def get_acc(ds, model, tokenizer, size=len(ds['validation']), device='cuda', batch_size=128):
@@ -837,44 +849,45 @@ def get_gnorm_scores(ds, model, tokenizer, pruned_heads, batch_size=128, device=
     num_samples = min(1000, len(all_key1))
     all_key1, all_key2 = sample_datapoints_pair(all_key1, all_key2, num_samples, seed=SEED)
 
-    for layer in range(12):
-        attention_layer = model.bert.encoder.layer[layer].attention.self
-        heads_Q_weight = attention_layer.query.weight
-        heads_K_weight = attention_layer.key.weight
-        heads_V_weight = attention_layer.value.weight
-        
-        for i in range(0, num_samples, batch_size):
-            b_key1 = all_key1[i:i+batch_size]
-            b_key2 = all_key2[i:i+batch_size]
-            inputs = tokenizer(b_key1, b_key2, return_tensors='pt', padding=True, truncation=True)
-            inputs = {k: v.to(device) for k, v in inputs.items()}
+    num_batches = 0
+    for i in range(0, num_samples, batch_size):
+        num_batches += 1
+        b_key1 = all_key1[i:i+batch_size]
+        b_key2 = all_key2[i:i+batch_size]
+        inputs = tokenizer(b_key1, b_key2, return_tensors='pt', padding=True, truncation=True)
+        inputs = {k: v.to(device) for k, v in inputs.items()}
 
-            outputs = model(**inputs)
-            loss = torch.norm(outputs.logits)
-            model.zero_grad()
-            loss.backward()
-            
-            if heads_Q_weight.grad is None or heads_Q_weight.size(1) == 0:
-                model.zero_grad()
+        outputs = model(**inputs)
+        loss = torch.norm(outputs.logits)
+        model.zero_grad()
+        loss.backward()
+
+        for layer in range(12):
+            attention_layer = model.bert.encoder.layer[layer].attention.self
+            heads_Q_weight = attention_layer.query.weight
+            heads_K_weight = attention_layer.key.weight
+            heads_V_weight = attention_layer.value.weight
+
+            if heads_Q_weight.grad is None or heads_Q_weight.size(0) == 0 or heads_Q_weight.size(1) == 0:
                 continue
-                
+
             GQ  = expand_weights_to_768x768(heads_Q_weight.grad, pruned_heads[layer])
             GK  = expand_weights_to_768x768(heads_K_weight.grad, pruned_heads[layer])
             GV  = expand_weights_to_768x768(heads_V_weight.grad, pruned_heads[layer])
-            
+
             tensor_Q = GQ.view(12, 64, 768)
             tensor_K = GK.view(12, 64, 768)
             tensor_V = GV.view(12, 64, 768)
-            
-            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2))
-            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2))
-            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2))
-        
-        model.zero_grad()
+
+            norms_Q[layer] += torch.norm(tensor_Q, p=2, dim=(1, 2)).detach()
+            norms_K[layer] += torch.norm(tensor_K, p=2, dim=(1, 2)).detach()
+            norms_V[layer] += torch.norm(tensor_V, p=2, dim=(1, 2)).detach()
+
+    model.zero_grad()
     
-    norms_Q = norms_Q.cpu() / num_samples
-    norms_K = norms_K.cpu() / num_samples
-    norms_V = norms_V.cpu() / num_samples
+    norms_Q = norms_Q.cpu() / num_batches
+    norms_K = norms_K.cpu() / num_batches
+    norms_V = norms_V.cpu() / num_batches
     
     norms = norms_Q * norms_K * norms_V
     
@@ -1040,6 +1053,7 @@ def get_attr_scores(ds, model, tokenizer, pruned_heads, batch_size=128, device='
     return scores
 
 def run_pruning(ds, model, tokenizer, method='gnorm'):
+    set_seed(SEED)
     head_mask = torch.ones(12, 12)
     accs = []
     step_times = []

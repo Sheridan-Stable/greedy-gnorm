@@ -1,0 +1,2 @@
+Model,Task,Method,Seed,Prune_Steps,Prune_Ratio,Finetune_Epochs,LR,Acc_Dense,Acc_Before_FT,Acc_After_FT,Recovery_Gain,Epoch1_Acc,Epoch2_Acc,Epoch3_Acc
+RoBERTa,mnli,Dense_Control,555,0,0.0%,3,2e-05,0.8809984717269486,0.8809984717269486,0.875904228222109,-0.005094243504839557,0.8612328069281712,0.8737646459500764,0.875904228222109
